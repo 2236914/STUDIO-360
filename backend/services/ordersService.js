@@ -695,6 +695,46 @@ class OrdersService {
       };
     }
   }
+
+  /**
+   * Get advanced order KPIs
+   */
+  async getAdvancedKpis(userId) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('id, customer_email, order_date, status, delivery_date, promised_delivery_date')
+      .eq('user_id', userId)
+      .is('deleted_at', null);
+    if (error) {
+      console.error('Error fetching orders for KPIs:', error);
+      return {
+        onTimeFulfillmentRate: 0,
+        repeatCustomerRate: 0,
+      };
+    }
+    let totalFulfilled = 0;
+    let onTimeFulfilled = 0;
+    const customerOrders = {};
+    (data || []).forEach(o => {
+      // Count fulfilled/completed orders for rate
+      if (String(o.status).toLowerCase() === 'fulfilled' || String(o.status).toLowerCase() === 'completed') {
+        totalFulfilled++;
+        if (o.delivery_date && o.promised_delivery_date && new Date(o.delivery_date) <= new Date(o.promised_delivery_date)) {
+          onTimeFulfilled++;
+        }
+      }
+      // Build customer orders lookup
+      const email = (o.customer_email || '').toLowerCase();
+      if (email) customerOrders[email] = (customerOrders[email] || 0) + 1;
+    });
+    // Repeat Customer Rate
+    const totalCustomers = Object.keys(customerOrders).length;
+    const repeatCustomers = Object.values(customerOrders).filter(num => num > 1).length;
+    return {
+      onTimeFulfillmentRate: totalFulfilled === 0 ? 0 : (onTimeFulfilled / totalFulfilled) * 100,
+      repeatCustomerRate: totalCustomers === 0 ? 0 : (repeatCustomers / totalCustomers) * 100,
+    };
+  }
 }
 
 module.exports = new OrdersService();

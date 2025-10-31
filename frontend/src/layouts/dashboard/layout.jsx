@@ -82,7 +82,7 @@ export function DashboardLayout({ sx, children, data }) {
               helpLink: false,
               localization: false,
               contacts: false,
-              notifications: false,
+              notifications: true, // was false -- now ENABLED
             }}
             slots={{
               topArea: (

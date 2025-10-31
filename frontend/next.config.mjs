@@ -57,6 +57,19 @@ const nextConfig = {
     },
   },
   webpack(config, { dev, isServer }) {
+    // Build-time sanity checks for production to avoid deploying with localhost backend
+    if (!dev && !isServer) {
+      const backend = process.env.INTERNAL_API_URL;
+      const pub = process.env.NEXT_PUBLIC_SERVER_URL;
+      if (!backend) {
+        // eslint-disable-next-line no-console
+        console.warn('[build] INTERNAL_API_URL is not set. Rewrites will default to http://localhost:3001 which will fail in production.');
+      }
+      if (pub && /localhost|127\.0\.0\.1/.test(pub)) {
+        // eslint-disable-next-line no-console
+        console.warn('[build] NEXT_PUBLIC_SERVER_URL points to localhost. Make sure to set it to your production API URL.');
+      }
+    }
     config.module.rules.push({
       test: /\.svg$/,
       use: ['@svgr/webpack'],

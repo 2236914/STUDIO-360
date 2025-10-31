@@ -16,10 +16,15 @@ import {
 import { Iconify } from 'src/components/iconify';
 import { DashboardContent } from 'src/layouts/dashboard';
 import supportApi from 'src/services/support';
+import { useAuthContext } from 'src/auth/hooks';
+import { paths } from 'src/routes/paths';
+import { useRouter } from 'src/routes/hooks';
 
 // ----------------------------------------------------------------------
 
 export default function ITMaintenanceDashboard() {
+  const { user } = useAuthContext();
+  const router = useRouter();
   const [stats, setStats] = useState({ total: 0, open: 0, inProgress: 0, closed: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -27,6 +32,10 @@ export default function ITMaintenanceDashboard() {
 
   const loadStats = async () => {
     try {
+      // Only admins should call admin endpoints
+      if (!user || user.role !== 'admin_it') {
+        throw new Error('Admin privileges required');
+      }
       const data = await supportApi.getTicketStats();
       setStats(data || { total: 0, open: 0, inProgress: 0, closed: 0 });
       setLastUpdated(new Date());
@@ -41,12 +50,18 @@ export default function ITMaintenanceDashboard() {
 
   useEffect(() => {
     document.title = 'IT Maintenance Dashboard | STUDIO360';
+    // Redirect non-admins away immediately
+    if (!user) return;
+    if (user.role !== 'admin_it') {
+      router.replace(paths.dashboard.root);
+      return;
+    }
     loadStats();
 
     // Auto-refresh every 5 seconds
     const interval = setInterval(loadStats, 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [user]);
 
   const resolutionRate = stats.total > 0 ? ((stats.closed / stats.total) * 100).toFixed(1) : '0.0';
 

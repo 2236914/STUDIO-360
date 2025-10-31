@@ -17,6 +17,7 @@ import { CheckoutProvider } from 'src/sections/checkout/context';
 
 import { AuthProvider } from 'src/auth/context/jwt';
 import { Snackbar } from 'src/components/snackbar';
+import ConnectionBanner from 'src/components/system/connection-banner';
 
 // ----------------------------------------------------------------------
 
@@ -81,6 +82,7 @@ export default async function RootLayout({ children }) {
             <ThemeProvider>
               <MotionLazy>
                 <ProgressBar />
+                <ConnectionBanner />
                 <Snackbar />
                 <CheckoutProvider>
                   {children}

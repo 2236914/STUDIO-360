@@ -19,6 +19,10 @@ const fs = require('fs');
 router.post('/financial-forecast', async (req, res) => {
   try {
     const { year = new Date().getFullYear(), type = 'sales' } = req.body || {};
+    const yearInt = parseInt(year, 10);
+    if (isNaN(yearInt) || yearInt < 2000 || yearInt > 2100 || !['sales', 'expenses'].includes(type)) {
+      return res.status(400).json({ success: false, message: 'Invalid year or type. Year must be 2000-2100 and type must be sales or expenses.' });
+    }
     
     if (type === 'sales') {
       // Get sales data from database using SQL functions
@@ -250,7 +254,7 @@ async function runProphetForecast(monthlyData, year) {
       'py',
     ].filter(Boolean);
     
-    const script = path.join(process.cwd(), 'backend', 'python', 'forecast_sales.py');
+    const script = path.join(__dirname, '..', '..', 'python', 'forecast_sales.py');
     if (!fs.existsSync(script)) {
       console.log('Prophet script not found, using fallback forecast');
       return generateFallbackForecast(monthlyData);

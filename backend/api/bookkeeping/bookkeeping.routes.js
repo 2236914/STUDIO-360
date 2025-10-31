@@ -639,50 +639,81 @@ router.get('/cash-receipts', (req, res) => {
  */
 router.get('/quarterly-sales', async (req, res) => {
   try {
-    const { quarter = 1, year = 2025 } = req.query;
-    
-    // Get all cash receipts from database
-    const receipts = await getCashReceiptsAll();
-    
-    // Filter by quarter
-    const quarterStart = new Date(year, (quarter - 1) * 3, 1);
-    const quarterEnd = new Date(year, quarter * 3, 0);
-    
+    const { quarter = 1, year = new Date().getFullYear() } = req.query;
+    const quarterInt = parseInt(quarter, 10);
+    const yearInt = parseInt(year, 10);
+    if (isNaN(quarterInt) || quarterInt < 1 || quarterInt > 4 || isNaN(yearInt) || yearInt < 2000 || yearInt > 2100) {
+      return res.status(400).json({ success: false, message: 'Invalid quarter or year.' });
+    }
+    if (!isDbReady()) {
+      return res.json({
+        success: true,
+        message: 'No data (database not ready)',
+        data: {
+          quarter: quarterInt,
+          year: yearInt,
+          totalSales: 0,
+          totalCash: 0,
+          totalFees: 0,
+          receiptCount: 0,
+          receipts: []
+        }
+      });
+    }
+    let receipts = [];
+    try {
+      receipts = await getCashReceiptsAll();
+    } catch (err) {
+      return res.json({
+        success: true,
+        message: 'Database error: ' + (err && err.message ? err.message : String(err)),
+        data: {
+          quarter: quarterInt,
+          year: yearInt,
+          totalSales: 0,
+          totalCash: 0,
+          totalFees: 0,
+          receiptCount: 0,
+          receipts: []
+        }
+      });
+    }
+    const qStart = new Date(yearInt, (quarterInt - 1) * 3, 1);
+    const qEnd = new Date(yearInt, quarterInt * 3, 0);
     const quarterlyReceipts = receipts.filter(receipt => {
       const receiptDate = new Date(receipt.date);
-      return receiptDate >= quarterStart && receiptDate <= quarterEnd;
+      return receiptDate >= qStart && receiptDate <= qEnd;
     });
-    
-    // Calculate total sales (cr_sales column)
-    const totalSales = quarterlyReceipts.reduce((sum, receipt) => {
-      return sum + (receipt.cr_sales || 0);
-    }, 0);
-    
-    // Calculate total cash received (dr_cash column)
-    const totalCash = quarterlyReceipts.reduce((sum, receipt) => {
-      return sum + (receipt.dr_cash || 0);
-    }, 0);
-    
-    // Calculate total fees
-    const totalFees = quarterlyReceipts.reduce((sum, receipt) => {
-      return sum + (receipt.dr_fees || 0);
-    }, 0);
-    
-    ok(res, { 
-      message: 'Quarterly sales retrieved', 
-      data: { 
-        quarter: parseInt(quarter),
-        year: parseInt(year),
+    const totalSales = quarterlyReceipts.reduce((sum, r) => sum + (r.cr_sales || 0), 0);
+    const totalCash = quarterlyReceipts.reduce((sum, r) => sum + (r.dr_cash || 0), 0);
+    const totalFees = quarterlyReceipts.reduce((sum, r) => sum + (r.dr_fees || 0), 0);
+    return res.json({
+      success: true,
+      message: quarterlyReceipts.length ? 'Quarterly sales retrieved' : 'No receipts for this quarter',
+      data: {
+        quarter: quarterInt,
+        year: yearInt,
         totalSales,
         totalCash,
         totalFees,
         receiptCount: quarterlyReceipts.length,
         receipts: quarterlyReceipts
-      } 
+      }
     });
   } catch (error) {
-    console.error('Error getting quarterly sales:', error);
-    res.status(500).json({ success: false, message: 'Error retrieving quarterly sales', error: error.message });
+    return res.json({
+      success: true,
+      message: 'Internal error: ' + (error && error.message ? error.message : String(error)),
+      data: {
+        quarter: 1,
+        year: new Date().getFullYear(),
+        totalSales: 0,
+        totalCash: 0,
+        totalFees: 0,
+        receiptCount: 0,
+        receipts: []
+      }
+    });
   }
 });
 

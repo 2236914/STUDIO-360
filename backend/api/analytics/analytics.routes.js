@@ -45,6 +45,9 @@ function detectChannel(row) {
 router.get('/sales', async (req, res) => {
   try {
     const year = parseInt(req.query.year || new Date().getFullYear(), 10);
+    if (isNaN(year) || year < 2000 || year > 2100) {
+      return res.status(400).json({ success: false, message: 'Invalid year parameter.' });
+    }
     // Try DB first
     let receipts = [];
     let usedCache = false;
@@ -164,6 +167,9 @@ router.get('/sales', async (req, res) => {
     };
     // Determine if payload has any data
     const hasAny = Object.values(payload.series).some((arr) => (arr || []).some((v) => Number(v) > 0));
+    if (!hasAny) {
+      return res.json({ success: true, message: 'No sales data for this year.', data: payload });
+    }
   payload.hasData = hasAny;
   if (!hasAny) payload.yoy = null; // no baseline; ensure UI shows n/a
 
@@ -885,6 +891,9 @@ module.exports = router;
 router.get('/kpis', async (req, res) => {
   try {
     const year = parseInt(req.query.year || new Date().getFullYear(), 10);
+    if (isNaN(year) || year < 2000 || year > 2100) {
+      return res.status(400).json({ success: false, message: 'Invalid year parameter.' });
+    }
     const prevYear = year - 1;
 
     // Local-export preference: if the repo contains exported bookkeeping snapshots, prefer them
@@ -1363,6 +1372,9 @@ router.get('/forecast/ready', async (req, res) => {
 router.get('/profit', async (req, res) => {
   try {
     const year = parseInt(req.query.year || new Date().getFullYear(), 10);
+    if (isNaN(year) || year < 2000 || year > 2100) {
+      return res.status(400).json({ success: false, message: 'Invalid year parameter.' });
+    }
     const months = Array.from({ length: 12 }, (_, i) => i);
     let sales = Array(12).fill(0);
     let expenses = Array(12).fill(0);

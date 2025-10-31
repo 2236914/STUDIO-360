@@ -601,5 +601,35 @@ router.get('/:id/notes', authenticateTokenHybrid, async (req, res) => {
   }
 });
 
+// Advanced KPIs route
+router.get('/advanced-kpis', authenticateTokenHybrid, async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ success: false, message: 'User not authenticated' });
+    try {
+      const kpis = await ordersService.getAdvancedKpis(userId);
+      const safe = {
+        onTimeFulfillmentRate: Number(kpis?.onTimeFulfillmentRate || 0),
+        repeatCustomerRate: Number(kpis?.repeatCustomerRate || 0),
+      };
+      return res.json({ success: true, data: safe });
+    } catch (svcErr) {
+      console.error('Advanced KPIs service error:', svcErr);
+      return res.json({
+        success: true,
+        message: 'Advanced KPIs unavailable; returning zeros',
+        data: { onTimeFulfillmentRate: 0, repeatCustomerRate: 0 }
+      });
+    }
+  } catch (e) {
+    console.error('Error in advanced KPIs route', e);
+    return res.json({
+      success: true,
+      message: 'Advanced KPIs error; returning zeros',
+      data: { onTimeFulfillmentRate: 0, repeatCustomerRate: 0 }
+    });
+  }
+});
+
 module.exports = router;
 

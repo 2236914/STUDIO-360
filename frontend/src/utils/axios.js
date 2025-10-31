@@ -4,7 +4,13 @@ import { CONFIG } from 'src/config-global';
 
 // ----------------------------------------------------------------------
 
-const axiosInstance = axios.create({ baseURL: CONFIG.site.serverUrl });
+// Use Next.js proxy in the browser to avoid CORS/port issues and ECONNREFUSED when the
+// backend restarts. On the server (SSR), call the backend directly.
+const isBrowser = typeof window !== 'undefined';
+// In the browser, use relative paths and let Next.js rewrites/proxy add /api.
+// Using '/api' here would double-prefix requests like axios.get('/api/...') -> '/api/api/...'
+const baseURL = isBrowser ? '' : CONFIG.site.serverUrl;
+const axiosInstance = axios.create({ baseURL });
 
 axiosInstance.interceptors.response.use(
   (response) => response,

@@ -13,10 +13,31 @@ import { CONFIG } from 'src/config-global';
 
 import { Label } from 'src/components/label';
 import { FileThumbnail } from 'src/components/file-thumbnail';
+import { Iconify } from 'src/components/iconify';
+
+const TYPE_ICONS = {
+  info: 'eva:info-fill',
+  warning: 'eva:alert-triangle-fill',
+  maintenance: 'eva:settings-fill',
+  security: 'eva:shield-fill',
+};
+
+export { TYPE_ICONS };
 
 // ----------------------------------------------------------------------
 
-export function NotificationItem({ notification }) {
+export function NotificationItem({ notification, onClick }) {
+  const icon = TYPE_ICONS[notification.type || 'info'] || TYPE_ICONS.info;
+  const renderIcon = (
+    <Box sx={{ pr: 1.5, pt: 0.3, display: 'flex', alignItems: 'center' }}>
+      <Iconify icon={icon} width={28} color={
+        notification.type === 'warning' ? 'orange' :
+        notification.type === 'maintenance' ? 'goldenrod' :
+        notification.type === 'security' ? 'red' :
+        'dodgerblue'} />
+    </Box>
+  );
+
   const renderAvatar = (
     <ListItemAvatar>
       {notification.avatarUrl ? (
@@ -40,22 +61,21 @@ export function NotificationItem({ notification }) {
   const renderText = (
     <ListItemText
       disableTypography
-      primary={reader(notification.title)}
+      primary={<>
+        <Box sx={{ display:'flex', alignItems: 'center' }}>
+          {renderIcon}
+          <Typography variant="subtitle2" sx={{ fontWeight: notification.isUnRead ? 700 : 400 }}>
+            {reader(notification.title)}
+          </Typography>
+        </Box>
+      </>}
       secondary={
         <Stack
           direction="row"
           alignItems="center"
           sx={{ typography: 'caption', color: 'text.disabled' }}
           divider={
-            <Box
-              sx={{
-                width: 2,
-                height: 2,
-                bgcolor: 'currentColor',
-                mx: 0.5,
-                borderRadius: '50%',
-              }}
-            />
+            <Box sx={{ width: 2, height: 2, bgcolor: 'currentColor', mx: 0.5, borderRadius: '50%' }} />
           }
         >
           {fToNow(notification.createdAt)}
@@ -190,6 +210,7 @@ export function NotificationItem({ notification }) {
   return (
     <ListItemButton
       disableRipple
+      onClick={onClick}
       sx={{
         p: 2.5,
         alignItems: 'flex-start',
@@ -197,17 +218,12 @@ export function NotificationItem({ notification }) {
       }}
     >
       {renderUnReadBadge}
-
-      {renderAvatar}
-
-      <Stack sx={{ flexGrow: 1 }}>
-        {renderText}
-        {notification.type === 'friend' && friendAction}
-        {notification.type === 'project' && projectAction}
-        {notification.type === 'file' && fileAction}
-        {notification.type === 'tags' && tagsAction}
-        {notification.type === 'payment' && paymentAction}
-      </Stack>
+      {renderText}
+      {notification.type === 'friend' && friendAction}
+      {notification.type === 'project' && projectAction}
+      {notification.type === 'file' && fileAction}
+      {notification.type === 'tags' && tagsAction}
+      {notification.type === 'payment' && paymentAction}
     </ListItemButton>
   );
 }

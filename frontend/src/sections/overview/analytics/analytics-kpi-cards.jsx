@@ -5,6 +5,7 @@ import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
+import { useEffect, useState } from 'react';
 
 import { Iconify } from 'src/components/iconify';
 import { useSettingsContext } from 'src/components/settings';
@@ -36,6 +37,43 @@ export function AnalyticsKpiCards() {
   const theme = useTheme();
   const settings = useSettingsContext();
 
+  // State for KPI values
+  const [kpis, setKpis] = useState({
+    onTimeFulfillmentRate: 0,
+    repeatCustomerRate: 0,
+  });
+  const [fulfillmentRate, setFulfillmentRate] = useState(0);
+
+  useEffect(() => {
+    async function fetchKpis() {
+      try {
+        const res = await fetch('/api/orders/advanced-kpis');
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success && json.data) setKpis(json.data);
+        }
+      } catch (e) {}
+    }
+    async function fetchOrderStats() {
+      try {
+        const res = await fetch('/api/orders/stats');
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success && json.data) {
+            const { totalOrders, completedOrders } = json.data;
+            if (totalOrders > 0) {
+              setFulfillmentRate((completedOrders / totalOrders) * 100);
+            } else {
+              setFulfillmentRate(0);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    fetchKpis();
+    fetchOrderStats();
+  }, []);
+
   const getChartColors = () => {
     if (settings.primaryColor === 'default') {
       return [
@@ -62,9 +100,31 @@ export function AnalyticsKpiCards() {
   const chartColors = getChartColors();
   const progressColor = chartColors[0];
 
+  // KPIs (Order matters)
+  const displayedKPIs = [
+    {
+      title: 'On-Time Fulfillment Rate',
+      value: `${kpis.onTimeFulfillmentRate.toFixed(1) ?? 0}%`,
+      percentage: Math.round(kpis.onTimeFulfillmentRate ?? 0),
+      icon: 'eva:clock-fill',
+    },
+    {
+      title: 'Order Fulfillment Rate',
+      value: `${fulfillmentRate.toFixed(1)}%`,
+      percentage: Math.round(fulfillmentRate),
+      icon: 'eva:checkmark-circle-2-fill',
+    },
+    {
+      title: 'Repeat Customer Rate',
+      value: `${kpis.repeatCustomerRate.toFixed(1) ?? 0}%`,
+      percentage: Math.round(kpis.repeatCustomerRate ?? 0),
+      icon: 'eva:people-fill',
+    },
+  ];
+
   return (
     <Stack spacing={2}>
-      {KPI_DATA.map((kpi, index) => (
+      {displayedKPIs.map((kpi, index) => (
         <Card
           key={index}
           sx={{

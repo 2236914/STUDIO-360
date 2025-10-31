@@ -87,19 +87,41 @@ router.post('/test-unified', async (req, res) => {
 router.post('/products/forecast', async (req, res) => {
   try {
     const { year = new Date().getFullYear(), limit = 10, dataSource = 'unified' } = req.body || {};
+    const yearInt = parseInt(year, 10);
+    const limitInt = parseInt(limit, 10);
+    if (isNaN(yearInt) || yearInt < 2000 || yearInt > 2100 || isNaN(limitInt) || limitInt < 1 || limitInt > 100) {
+      return res.status(400).json({ success: false, message: 'Invalid year or limit parameter.' });
+    }
     
     console.log(`📊 Product forecast requested: ${dataSource} data for ${year}`);
     
     // Get real product sales data from database based on data source
-    const realProductData = await getRealProductSalesData(year, limit, dataSource);
+    const realProductData = await getRealProductSalesData(yearInt, limitInt, dataSource);
     
+    // If empty, respond with empty/zeroed structure.
+    if (!Array.isArray(realProductData) || realProductData.length === 0) {
+      return res.json({
+        success: true,
+        message: 'No product data for this period.',
+        data: {
+          year: yearInt,
+          products: [],
+          summary: {
+            totalProducts: 0,
+            avgGrowthRate: 0,
+            topPerformer: null
+          }
+        }
+      });
+    }
+
     // Generate product forecasts using real data and Prophet
-    const productForecasts = await generateProductForecastsFromRealData(realProductData, year);
+    const productForecasts = await generateProductForecastsFromRealData(realProductData, yearInt);
 
     return res.json({
       success: true,
       data: {
-        year,
+        year: yearInt,
         products: productForecasts,
         summary: {
           totalProducts: productForecasts.length,
@@ -670,7 +692,7 @@ async function runProphetForecast(monthlySales, year) {
       'py',
     ].filter(Boolean);
     
-    const script = path.join(process.cwd(), 'backend', 'python', 'forecast_sales.py');
+    const script = path.join(__dirname, '..', '..', 'python', 'forecast_sales.py');
     if (!fs.existsSync(script)) {
       console.log('Prophet script not found, using fallback forecast');
       return generateFallbackForecast(monthlySales);

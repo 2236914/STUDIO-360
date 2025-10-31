@@ -6,7 +6,7 @@ import { useSetState } from 'src/hooks/use-set-state';
 
 import accountHistoryService from 'src/services/accountHistoryService';
 
-import { removeSession } from './utils';
+import { removeSession, setSession } from './utils';
 import { CONFIG } from 'src/config-global';
 import { STORAGE_KEY } from './constant';
 import { AuthContext } from '../auth-context';
@@ -27,34 +27,75 @@ export function AuthProvider({ children }) {
     
       try {
         setState(prev => ({ ...prev, loading: true }));
-        // Backend bootId check to detect server restarts
-        let backendBootId = null;
-        try {
-        const resp = await fetch(`${CONFIG.site.serverUrl}/api/health`, { cache: 'no-store' });
-        if (resp.ok) {
-          const j = await resp.json();
-          backendBootId = j?.bootId || null;
-          if (backendBootId && typeof window !== 'undefined') {
-            const prev = sessionStorage.getItem('backend-boot-id');
-            if (!prev) {
-              sessionStorage.setItem('backend-boot-id', backendBootId);
-            } else if (prev !== backendBootId) {
-              // Backend restarted: force sign-out once
-              await supabase.auth.signOut();
-              await removeSession();
-              sessionStorage.setItem('backend-boot-id', backendBootId);
-              setState({ user: null, loading: false });
-              if (typeof window !== 'undefined') window.location.href = '/auth/jwt/sign-in';
-              return;
+        // Backend bootId check to detect server restarts (disabled in development)
+        if (process.env.NODE_ENV === 'production') {
+          let backendBootId = null;
+          try {
+            const resp = await fetch(`${CONFIG.site.serverUrl}/api/health`, { cache: 'no-store' });
+            if (resp.ok) {
+              const j = await resp.json();
+              backendBootId = j?.bootId || null;
+              if (backendBootId && typeof window !== 'undefined') {
+                const prev = sessionStorage.getItem('backend-boot-id');
+                if (!prev) {
+                  sessionStorage.setItem('backend-boot-id', backendBootId);
+                } else if (prev !== backendBootId) {
+                  // Backend restarted: force sign-out once
+                  await supabase.auth.signOut();
+                  await removeSession();
+                  sessionStorage.setItem('backend-boot-id', backendBootId);
+                  setState({ user: null, loading: false });
+                  if (typeof window !== 'undefined') window.location.href = '/auth/jwt/sign-in';
+                  return;
+                }
+              }
             }
-          }
+          } catch (_) { /* ignore health errors */ }
         }
-      } catch (_) { /* ignore health errors */ }
-      
-  // First check if we have a stored session in localStorage
+
+      // Always check Supabase first (it persists sessions across reloads)
+      console.log('Checking Supabase session...');
+      const { data: supaSessionData, error: supaErr } = await supabase.auth.getSession();
+      if (!supaErr && supaSessionData?.session) {
+        const session = supaSessionData.session;
+        // Ensure our local STORAGE_KEY is synced for app logic
+        try {
+          await setSession(session.access_token);
+        } catch (e) {
+          // non-fatal
+        }
+
+        console.log('Supabase session found, fetching user data...');
+        const { data: userModel, error: userError } = await supabase
+          .from('user_model')
+          .select('id, email, name, role')
+          .eq('id', session.user.id)
+          .single();
+
+        if (userError) {
+          console.error('Error fetching user data:', userError);
+          await logout();
+          return;
+        }
+
+        setState({
+          user: {
+            id: session.user.id,
+            email: session.user.email,
+            displayName: userModel?.name || session.user.email,
+            role: userModel?.role || '',
+            photoURL: '',
+            accessToken: session.access_token,
+          },
+          loading: false,
+        });
+        console.log('User session loaded from Supabase');
+        return;
+      }
+
+      // Fallback: check app-managed local session (e.g., mock/demo)
       console.log('Checking for stored session...');
       const sessionData = localStorage.getItem(STORAGE_KEY);
-      
       if (sessionData) {
         try {
           console.log('Found session data, parsing...');
@@ -68,7 +109,6 @@ export function AuthProvider({ children }) {
             return;
           }
 
-          // Check if token is expired (older than 1 day)
           const oneDay = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
           const isExpired = (Date.now() - timestamp) > oneDay;
           if (isExpired) {
@@ -77,19 +117,14 @@ export function AuthProvider({ children }) {
             return;
           }
 
-          // Validate token with Supabase (persisted across refresh)
-          console.log('Validating session with Supabase...');
+          // If we rely on local-only session, require fresh Supabase session
           const { data: { session }, error } = await supabase.auth.getSession();
-          console.log('Supabase session response:', { session, error });
-
           if (error || !session) {
-            console.error('Invalid or expired session:', error);
-            // Require explicit sign-in; do not auto-login from local metadata
+            console.error('No Supabase session; requiring re-login');
             await logout();
             return;
           }
 
-          console.log('Session is valid, fetching user data...');
           const { data: userModel, error: userError } = await supabase
             .from('user_model')
             .select('id, email, name, role')
@@ -113,22 +148,18 @@ export function AuthProvider({ children }) {
             },
             loading: false,
           });
-
-          console.log('User session loaded successfully');
-          return; // Exit early if we have a valid session
+          console.log('User session loaded from local storage');
+          return;
         } catch (error) {
           console.error('Error parsing session data:', error);
           await logout();
           return;
         }
       }
-      
-      // If we get here, there's no valid session
+
+      // If we get here, there's no valid session anywhere
       console.log('No valid session found');
-      setState({
-        user: null,
-        loading: false,
-      });
+      setState({ user: null, loading: false });
     } catch (error) {
       console.error(error);
       setState({ user: null, loading: false });

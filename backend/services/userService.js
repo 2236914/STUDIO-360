@@ -23,23 +23,6 @@ class UserService {
         return null;
       }
 
-      // Normalize timestamp fields to either ISO strings or null
-      if (data) {
-        try {
-          data.created_at = data.created_at ? new Date(data.created_at).toISOString() : null;
-        } catch (e) {
-          data.created_at = null;
-        }
-        if (Object.prototype.hasOwnProperty.call(data, 'last_login')) {
-          try {
-            data.last_login = data.last_login ? new Date(data.last_login).toISOString() : null;
-          } catch (e) {
-            data.last_login = null;
-          }
-        }
-        if (data.role) data.role = String(data.role).toLowerCase();
-      }
-
       return data;
     } catch (error) {
       console.error('Error in getUserById:', error);
@@ -64,23 +47,6 @@ class UserService {
       if (error) {
         console.error('Error fetching user by email:', error);
         return null;
-      }
-
-      // Normalize timestamp fields to either ISO strings or null
-      if (data) {
-        try {
-          data.created_at = data.created_at ? new Date(data.created_at).toISOString() : null;
-        } catch (e) {
-          data.created_at = null;
-        }
-        if (Object.prototype.hasOwnProperty.call(data, 'last_login')) {
-          try {
-            data.last_login = data.last_login ? new Date(data.last_login).toISOString() : null;
-          } catch (e) {
-            data.last_login = null;
-          }
-        }
-        if (data.role) data.role = String(data.role).toLowerCase();
       }
 
       return data;
@@ -152,21 +118,9 @@ class UserService {
    */
   async updateUser(userId, updateData) {
     try {
-      // Sanitize timestamp fields so we don't send string 'null' to Postgres
-      const sanitized = { ...updateData };
-      if (sanitized.created_at === 'null' || sanitized.created_at === 'undefined') sanitized.created_at = null;
-      if (sanitized.created_at) {
-        try { sanitized.created_at = new Date(sanitized.created_at).toISOString(); } catch (e) { sanitized.created_at = null; }
-      }
-      if (sanitized.last_login === 'null' || sanitized.last_login === 'undefined') sanitized.last_login = null;
-      if (sanitized.last_login) {
-        try { sanitized.last_login = new Date(sanitized.last_login).toISOString(); } catch (e) { sanitized.last_login = null; }
-      }
-      if (sanitized.role) sanitized.role = String(sanitized.role).toLowerCase();
-
       const { data, error } = await supabase
         .from('user_model')
-        .update(sanitized)
+        .update(updateData)
         .eq('id', userId)
         .is('deleted_at', null)
         .select()

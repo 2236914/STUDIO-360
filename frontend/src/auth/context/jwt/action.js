@@ -182,7 +182,7 @@ export const signInWithPassword = async ({ email, password }) => {
 };
 
 // New: Sign up with Supabase Auth and insert extra info in user_model
-export const signUpWithPassword = async ({ email, password, name, role = 'user' }) => {
+export const signUpWithPassword = async ({ email, password, name, role = 'seller' }) => {
   try {
     // Sign up with Supabase Auth
     const { data, error } = await supabase.auth.signUp({ email, password });
